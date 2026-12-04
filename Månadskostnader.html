@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Månadskostnader</title>
+<style>
+:root{--bg:#000;--fg:#f2f0ea;--mute:#8a8a85;--box:rgba(255,255,255,.06);--line:rgba(255,255,255,.12);--grid:rgba(255,255,255,.05);--acc:#f2f0ea;--accfg:#000;--bad:#ff6b5e;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:light){:root:not([data-theme="dark"]){--bg:#f4f2ec;--fg:#14213d;--mute:#6b6f7a;--box:rgba(255,255,255,.7);--line:rgba(20,33,61,.15);--grid:rgba(20,33,61,.06);--acc:#14213d;--accfg:#f4f2ec;--bad:#c0392b;color-scheme:light}}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.4 -apple-system,"Helvetica Neue",Arial,sans-serif;background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:32px 32px;min-height:100vh}
+main{max-width:920px;margin:0 auto;padding:24px 16px 48px}
+.lbl{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}
+h1{font-size:clamp(30px,6vw,48px);margin:4px 0 20px;letter-spacing:-.02em}
+.box{background:var(--box);border:1px solid var(--line);border-radius:6px;padding:16px;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+.row{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.row>*{flex:1 1 180px}
+.big{font-size:28px;font-weight:700;margin-top:6px}
+.nav{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.nav .m{flex:1;text-align:center;font-weight:700;text-transform:uppercase;letter-spacing:.12em}
+button,input,select{font:inherit;color:var(--fg);background:transparent;border:1px solid var(--line);border-radius:4px;padding:8px 10px}
+button{cursor:pointer}
+button.p{background:var(--acc);color:var(--accfg);border-color:var(--acc);font-weight:600}
+input,select{width:100%;background:var(--box)}
+select option{color:#000}
+form{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;align-items:end}
+form label{display:block}
+.chk{display:flex;align-items:center;gap:8px;padding-bottom:8px}
+.chk input{width:auto}
+.bar{margin:10px 0}
+.bar .t{display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px}
+.bar .tr{height:8px;background:var(--line);border-radius:2px;overflow:hidden}
+.bar .f{height:100%;background:var(--acc)}
+.list{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{font-weight:400}
+td.n,th.n{text-align:right}
+.over{color:var(--bad)}
+.x{padding:2px 8px}
+.grid2{display:grid;grid-template-columns:1fr;gap:12px;margin-bottom:12px}
+@media(min-width:760px){.grid2{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<main>
+<div class="lbl">Ekonomi / Översikt</div>
+<h1>Månadskostnader</h1>
+
+<div class="nav">
+<button id="prev" aria-label="Föregående månad">←</button>
+<div class="m" id="month"></div>
+<button id="next" aria-label="Nästa månad">→</button>
+</div>
+
+<div class="row">
+<div class="box"><div class="lbl">Totalt</div><div class="big" id="total">0 kr</div></div>
+<div class="box"><div class="lbl">Kvar av budget</div><div class="big" id="left">–</div></div>
+<div class="box"><div class="lbl">Snitt per dag</div><div class="big" id="avg">0 kr</div></div>
+<div class="box"><div class="lbl">Budget (kr)</div><input id="budget" type="number" min="0" step="100" placeholder="t.ex. 20000"></div>
+</div>
+
+<div class="box" style="margin-bottom:12px">
+<div class="lbl" style="margin-bottom:10px">01 / Lägg till kostnad</div>
+<form id="f">
+<label><span class="lbl">Datum</span><input id="d" type="date" required></label>
+<label><span class="lbl">Beskrivning</span><input id="desc" type="text" placeholder="Hyra, mat …" required></label>
+<label><span class="lbl">Kategori</span><select id="cat"></select></label>
+<label><span class="lbl">Belopp (kr)</span><input id="amt" type="number" min="0" step="0.01" required></label>
+<label class="chk"><input id="rec" type="checkbox"><span>Återkommer varje månad</span></label>
+<button class="p" type="submit">Lägg till</button>
+</form>
+</div>
+
+<div class="grid2">
+<div class="box"><div class="lbl">02 / Per kategori</div><div id="cats"></div></div>
+<div class="box list"><div class="lbl" style="margin-bottom:6px">03 / Kostnader</div>
+<table><thead><tr><th class="lbl">Dag</th><th class="lbl">Vad</th><th class="n lbl">Belopp</th><th></th></tr></thead><tbody id="rows"></tbody></table>
+<div id="empty" class="lbl" style="padding:12px 0">Inga kostnader den här månaden</div>
+</div>
+</div>
+</main>
+<script>
+var CATS=["Boende","Mat","Transport","Räkningar","Nöje","Hälsa","Övrigt"];
+var KEY="manadskostnader-v1";
+var S={items:[],budget:0};
+try{var raw=localStorage.getItem(KEY);if(raw){var p=JSON.parse(raw);if(p&&p.items)S=p;}}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}
+var cur=new Date();cur=new Date(cur.getFullYear(),cur.getMonth(),1);
+var $=function(i){return document.getElementById(i)};
+var fmt=function(n){return Math.round(n).toLocaleString("sv-SE")+" kr"};
+var MN=["januari","februari","mars","april","maj","juni","juli","augusti","september","oktober","november","december"];
+$("cat").innerHTML=CATS.map(function(c){return "<option>"+c+"</option>"}).join("");
+function ym(d){return d.getFullYear()*12+d.getMonth()}
+function esc(s){return s.replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function monthItems(){
+  var out=[];
+  S.items.forEach(function(it){
+    var d=new Date(it.date+"T00:00:00");
+    if(it.rec){
+      if(ym(d)<=ym(cur)){var day=Math.min(d.getDate(),new Date(cur.getFullYear(),cur.getMonth()+1,0).getDate());out.push({id:it.id,day:day,desc:it.desc,cat:it.cat,amt:it.amt,rec:true});}
+    }else if(ym(d)===ym(cur)){out.push({id:it.id,day:d.getDate(),desc:it.desc,cat:it.cat,amt:it.amt,rec:false});}
+  });
+  return out.sort(function(a,b){return a.day-b.day});
+}
+function render(){
+  $("month").textContent=MN[cur.getMonth()]+" "+cur.getFullYear();
+  var items=monthItems(),total=items.reduce(function(s,i){return s+i.amt},0);
+  $("total").textContent=fmt(total);
+  var now=new Date(),isNow=ym(now)===ym(cur);
+  var days=isNow?now.getDate():new Date(cur.getFullYear(),cur.getMonth()+1,0).getDate();
+  $("avg").textContent=fmt(total/days);
+  var left=$("left");
+  if(S.budget>0){var l=S.budget-total;left.textContent=fmt(l);left.className="big"+(l<0?" over":"");}else{left.textContent="–";left.className="big";}
+  $("budget").value=S.budget||"";
+  var by={};items.forEach(function(i){by[i.cat]=(by[i.cat]||0)+i.amt});
+  var mx=Math.max.apply(null,[1].concat(Object.keys(by).map(function(k){return by[k]})));
+  var keys=Object.keys(by).sort(function(a,b){return by[b]-by[a]});
+  $("cats").innerHTML=keys.length?keys.map(function(k){return '<div class="bar"><div class="t"><span>'+esc(k)+'</span><span>'+fmt(by[k])+'</span></div><div class="tr"><div class="f" style="width:'+(by[k]/mx*100)+'%"></div></div></div>'}).join(""):'<div class="lbl" style="padding:12px 0">Ingen data</div>';
+  $("rows").innerHTML=items.map(function(i){return "<tr><td>"+i.day+"</td><td>"+esc(i.desc)+(i.rec?' <span class="lbl">↻</span>':"")+'<div class="lbl">'+esc(i.cat)+'</div></td><td class="n">'+fmt(i.amt)+'</td><td><button class="x" data-id="'+i.id+'" aria-label="Ta bort">✕</button></td></tr>'}).join("");
+  $("empty").style.display=items.length?"none":"block";
+}
+$("prev").onclick=function(){cur=new Date(cur.getFullYear(),cur.getMonth()-1,1);render()};
+$("next").onclick=function(){cur=new Date(cur.getFullYear(),cur.getMonth()+1,1);render()};
+$("budget").oninput=function(e){S.budget=parseFloat(e.target.value)||0;save();render()};
+$("f").onsubmit=function(e){
+  e.preventDefault();
+  S.items.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,5),date:$("d").value,desc:$("desc").value.trim(),cat:$("cat").value,amt:parseFloat($("amt").value)||0,rec:$("rec").checked});
+  save();$("desc").value="";$("amt").value="";$("rec").checked=false;render();
+};
+$("rows").onclick=function(e){
+  var id=e.target.getAttribute&&e.target.getAttribute("data-id");
+  if(!id)return;
+  S.items=S.items.filter(function(i){return i.id!==id});save();render();
+};
+var t=new Date();$("d").value=t.getFullYear()+"-"+String(t.getMonth()+1).padStart(2,"0")+"-"+String(t.getDate()).padStart(2,"0");
+render();
+</script>
+</body>
+</html>
